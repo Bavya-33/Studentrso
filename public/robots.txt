@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Allow: /ads.txt
 Allow: /api/auth/session
 Allow: /api/
 Disallow: /auth/callback
@@ -8,8 +9,14 @@ Disallow: /dashboard
 # Google AdSense Ad Review & Crawler Access
 User-agent: Mediapartners-Google
 Allow: /
+Allow: /ads.txt
 
 User-agent: Google-Display-Ads-Bot
 Allow: /
+Allow: /ads.txt
+
+User-agent: Googlebot
+Allow: /
+Allow: /ads.txt
 
 Sitemap: https://www.studentrso.in/sitemap.xml

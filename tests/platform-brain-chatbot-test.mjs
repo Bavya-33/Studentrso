@@ -50,12 +50,12 @@ console.log('✓ Test 01 Passed: Onboarding Step 06 button label verified as "Sa
 // -----------------------------------------------------------------------------
 const layoutFile = fs.readFileSync(path.join(projectRoot, 'app/layout.tsx'), 'utf8');
 assert.ok(
-  layoutFile.includes('PlatformBrainChatbot'),
-  'app/layout.tsx must import and render PlatformBrainChatbot component'
+  layoutFile.includes('ChatbotWrapper') || layoutFile.includes('PlatformBrainChatbot'),
+  'app/layout.tsx must import and render ChatbotWrapper or PlatformBrainChatbot component'
 );
 assert.ok(
-  layoutFile.includes('<PlatformBrainChatbot />'),
-  'app/layout.tsx must render <PlatformBrainChatbot /> globally across all pages'
+  layoutFile.includes('<ChatbotWrapper />') || layoutFile.includes('<PlatformBrainChatbot />'),
+  'app/layout.tsx must render <ChatbotWrapper /> or <PlatformBrainChatbot /> globally across all pages'
 );
 console.log('✓ Test 02 Passed: Global PlatformBrainChatbot inclusion verified across all 11 pages in app/layout.tsx');
 

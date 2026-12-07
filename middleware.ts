@@ -90,8 +90,8 @@ export const config = {
      * Match all request paths except for the ones starting with:
      * - _next/static (static files)
      * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
+     * - favicon.ico, ads.txt, robots.txt, sitemap.xml (root crawler files)
      */
-    '/((?!_next/static|_next/image|favicon.ico).*)',
+    '/((?!_next/static|_next/image|favicon.ico|ads.txt|robots.txt|sitemap.xml).*)',
   ],
 };

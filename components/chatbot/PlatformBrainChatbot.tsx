@@ -69,6 +69,11 @@ export function PlatformBrainChatbot() {
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const dragJustEndedRef = useRef(false);
+  const handledToggleRef = useRef(false);
+  const clearTimersRef = useRef<{
+    drag?: ReturnType<typeof setTimeout>;
+    toggle?: ReturnType<typeof setTimeout>;
+  }>({});
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<any>(null);
@@ -80,21 +85,27 @@ export function PlatformBrainChatbot() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    const getViewportBounds = () => ({
+      width: Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth),
+      height: Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight),
+    });
+
     const initPos = () => {
       try {
         const saved = localStorage.getItem('studentrso_brain_pos');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
-            const clampedX = Math.max(12, Math.min(window.innerWidth - 68, parsed.x));
-            const clampedY = Math.max(12, Math.min(window.innerHeight - 68, parsed.y));
+            const { width, height } = getViewportBounds();
+            const clampedX = Math.max(12, Math.min(width - 68, parsed.x));
+            const clampedY = Math.max(12, Math.min(height - 68, parsed.y));
             setPosition({ x: clampedX, y: clampedY });
             return;
           }
         }
       } catch {}
-      // Default to comfortable bottom right
-      setPosition({ x: window.innerWidth - 76, y: window.innerHeight - 84 });
+      // Keep null when unmoved so CSS bottom-right anchors cleanly across mobile & desktop modes
+      setPosition(null);
     };
 
     initPos();
@@ -102,14 +113,18 @@ export function PlatformBrainChatbot() {
     return () => window.removeEventListener('resize', initPos);
   }, []);
 
-  // Universal Pointer Drag Handler (Optimized for laptops, touchpads, mice, and mobile touchscreens)
+  // Universal Pointer Drag Handler (Optimized for laptops, touchpads, mice, mobile, and mobile desktop-site mode)
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0) return; // Only primary mouse button / touch
+    if (e.button !== 0 && e.pointerType === 'mouse') return; // Only primary mouse button
 
+    const vw = Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth);
+    const vh = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight);
     const startX = e.clientX;
     const startY = e.clientY;
-    const initX = position?.x ?? (window.innerWidth - 76);
-    const initY = position?.y ?? (window.innerHeight - 84);
+    const initX = position?.x ?? (vw - 80);
+    const initY = position?.y ?? (vh - 80);
+    // In mobile Desktop Site mode (980px layout viewport), small finger roll moves more CSS pixels
+    const dragThreshold = e.pointerType === 'touch' ? 22 : 10;
     let hasMoved = false;
 
     const onMove = (moveEv: PointerEvent) => {
@@ -117,15 +132,16 @@ export function PlatformBrainChatbot() {
       const deltaY = moveEv.clientY - startY;
       const distance = Math.hypot(deltaX, deltaY);
 
-      // 12px threshold ensures laptop trackpad clicks are NEVER mistaken for a drag
-      if (!hasMoved && distance > 12) {
+      if (!hasMoved && distance > dragThreshold) {
         hasMoved = true;
         setIsDragging(true);
       }
 
       if (hasMoved) {
-        const nextX = Math.max(12, Math.min(window.innerWidth - 68, initX + deltaX));
-        const nextY = Math.max(12, Math.min(window.innerHeight - 68, initY + deltaY));
+        const curVw = Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth);
+        const curVh = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight);
+        const nextX = Math.max(12, Math.min(curVw - 68, initX + deltaX));
+        const nextY = Math.max(12, Math.min(curVh - 68, initY + deltaY));
         setPosition({ x: nextX, y: nextY });
       }
     };
@@ -137,27 +153,38 @@ export function PlatformBrainChatbot() {
 
       setIsDragging(false);
 
+      if (upEv.type === 'pointercancel') {
+        return;
+      }
+
       if (hasMoved) {
         dragJustEndedRef.current = true;
-        setTimeout(() => {
+        if (clearTimersRef.current.drag) clearTimeout(clearTimersRef.current.drag);
+        clearTimersRef.current.drag = setTimeout(() => {
           dragJustEndedRef.current = false;
-        }, 120);
+        }, 450);
 
+        const curVw = Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth);
+        const curVh = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight);
         const deltaX = upEv.clientX - startX;
         const deltaY = upEv.clientY - startY;
-        const finalX = Math.max(12, Math.min(window.innerWidth - 68, initX + deltaX));
-        const finalY = Math.max(12, Math.min(window.innerHeight - 68, initY + deltaY));
+        const finalX = Math.max(12, Math.min(curVw - 68, initX + deltaX));
+        const finalY = Math.max(12, Math.min(curVh - 68, initY + deltaY));
         try {
           localStorage.setItem('studentrso_brain_pos', JSON.stringify({ x: finalX, y: finalY }));
         } catch {}
       } else {
-        // Clean tap/click on laptop or mobile: toggle open/close
-        if (isOpen) {
-          stopSpeaking();
-          setIsOpen(false);
-        } else {
-          setIsOpen(true);
-        }
+        // Handle tap/click once here and suppress trailing delayed click (especially in mobile Desktop Site mode)
+        handledToggleRef.current = true;
+        if (clearTimersRef.current.toggle) clearTimeout(clearTimersRef.current.toggle);
+        clearTimersRef.current.toggle = setTimeout(() => {
+          handledToggleRef.current = false;
+        }, 450);
+
+        setIsOpen((prev) => {
+          if (prev) stopSpeaking();
+          return !prev;
+        });
       }
     };
 
@@ -523,7 +550,9 @@ Tap the microphone to speak with me or type your question below!`),
       return { bottom: '20px', right: '20px' };
     }
 
-    const isMobile = window.innerWidth < 640;
+    const vw = Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth);
+    const vh = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight);
+    const isMobile = vw < 640;
     if (isMobile) {
       return {
         position: 'fixed',
@@ -534,17 +563,26 @@ Tap the microphone to speak with me or type your question below!`),
       };
     }
 
-    const currX = position?.x ?? (window.innerWidth - 76);
-    const currY = position?.y ?? (window.innerHeight - 84);
+    if (!position) {
+      return {
+        position: 'fixed',
+        bottom: '92px',
+        right: '24px',
+        zIndex: 9999,
+      };
+    }
+
+    const currX = position.x;
+    const currY = position.y;
 
     const dialogWidth = 380;
-    const dialogHeight = 540;
+    const dialogHeight = Math.min(540, Math.floor(vh * 0.82));
 
-    let left = currX > window.innerWidth / 2 ? currX - dialogWidth + 56 : currX;
-    let top = currY > window.innerHeight / 2 ? currY - dialogHeight - 12 : currY + 64;
+    let left = currX > vw / 2 ? currX - dialogWidth + 56 : currX;
+    let top = currY > vh / 2 ? currY - dialogHeight - 12 : currY + 64;
 
-    left = Math.max(16, Math.min(window.innerWidth - dialogWidth - 16, left));
-    top = Math.max(16, Math.min(window.innerHeight - dialogHeight - 16, top));
+    left = Math.max(16, Math.min(vw - dialogWidth - 16, left));
+    top = Math.max(16, Math.min(vh - dialogHeight - 16, top));
 
     return {
       position: 'fixed',
@@ -583,13 +621,15 @@ Tap the microphone to speak with me or type your question below!`),
           type="button"
           onPointerDown={handlePointerDown}
           onClick={() => {
-            if (dragJustEndedRef.current) return;
-            if (isOpen) {
-              stopSpeaking();
-              setIsOpen(false);
-            } else {
-              setIsOpen(true);
+            if (dragJustEndedRef.current || handledToggleRef.current) {
+              dragJustEndedRef.current = false;
+              handledToggleRef.current = false;
+              return;
             }
+            setIsOpen((prev) => {
+              if (prev) stopSpeaking();
+              return !prev;
+            });
           }}
           className={`group relative flex items-center justify-center rounded-full transition-all duration-200 shadow-xl select-none cursor-pointer ${
             isDragging ? 'cursor-grabbing scale-105 shadow-2xl' : 'cursor-grab hover:scale-105'
