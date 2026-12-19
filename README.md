@@ -156,3 +156,14 @@ Open [http://localhost:3000](http://localhost:3000) to view the portal.
 
 Designed and developed by **Mohamed Aflal** (Artificial Intelligence & Data Science Engineering Scholar, Kalaignar Karunanidhi Institute of Technology, Coimbatore).  
 Licensed under the [MIT License](LICENSE).
+---
+
+## Student Contributor
+
+- Name: Bavya C
+- Team Name: Team Spirit
+- Institution: Kalaignar Karunanidhi Institute of Technology (KIT)
+
+## Project Website
+
+https://studentrso.in/
